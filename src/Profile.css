@@ -1,0 +1,119 @@
+/* src/Profile.css (v1) — profile-only styles */
+
+.profile-page {
+  min-height: calc(100vh - var(--nav-height));
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 24px 18px;
+}
+
+.profile-container {
+  width: 100%;
+  max-width: 1100px; /* fill more of the page */
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* each white-ish section card */
+.profile-card {
+  width: 100%;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.05);
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.profile-card-title {
+  font-weight: 800;
+  font-size: 18px;
+  margin-bottom: 14px;
+  color: #ffffff;
+}
+
+/* Saved replays layout */
+.replay-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.replay-slot-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.replay-slot-box {
+  flex: 1;
+  background: rgba(255,255,255,0.95);
+  color: #0b1220;
+  border-radius: 10px;
+  padding: 18px 16px; /* bigger boxes */
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 10px 18px rgba(2,6,23,0.25);
+  border: 1px solid rgba(0,0,0,0.05);
+}
+
+.replay-slot-box.empty {
+  background: rgba(255,255,255,0.10);
+  color: rgba(255,255,255,0.65);
+  box-shadow: none;
+  border: 1px dashed rgba(255,255,255,0.15);
+}
+
+/* actions */
+.replay-slot-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* buttons: match app gradient */
+.replay-slot-btn {
+  background: linear-gradient(90deg,#2563eb,#7c3aed);
+  border: none;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 800;
+  transition: transform .12s ease, filter .12s ease, opacity .12s ease;
+}
+
+.replay-slot-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.replay-slot-btn:active {
+  transform: translateY(0px);
+  filter: brightness(0.98);
+}
+
+.replay-slot-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  filter: none;
+}
+
+/* delete button (same size as your screenshot vibe) */
+.replay-slot-btn.danger {
+  width: 52px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* responsive */
+@media (max-width: 900px) {
+  .profile-container { max-width: 100%; }
+  .replay-slot-row { flex-direction: column; align-items: stretch; }
+  .replay-slot-actions { justify-content: flex-end; width: 100%; }
+  .replay-slot-btn.danger { width: 100%; height: 44px; }
+}

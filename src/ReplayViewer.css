@@ -1,0 +1,53 @@
+/* src/ReplayViewer.css (v1) */
+
+.replay-page {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px;
+}
+
+.replay-header {
+  width: 980px;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 18px;
+}
+
+.replay-header-title {
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.replay-layout {
+  width: 980px;
+  max-width: calc(100% - 24px);
+  display: flex;
+  gap: 24px;
+  align-items: flex-start; /* keeps the cards aligned with the board */
+}
+
+.replay-board-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.replay-side-col {
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* responsive */
+@media (max-width: 1000px) {
+  .replay-header-title { font-size: 20px; }
+  .replay-layout { flex-direction: column; align-items: center; }
+  .replay-side-col { width: 100%; max-width: 520px; }
+}
