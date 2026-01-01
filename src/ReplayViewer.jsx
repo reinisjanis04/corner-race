@@ -1,22 +1,18 @@
-// src/ReplayViewer.jsx (v5)
+// src/ReplayViewer.jsx (v4)
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import "./Board.css";
 import "./ReplayViewer.css";
+import { cloneBoard, coordToAlgebraic, getInitialBoardForRulesVersion } from "./gameUtils";
 
-import {
-  BOARD_SIZE,
-  cloneBoard,
-  createInitialBoard,
-  coordToAlgebraic,
-  safeJson
-} from "./gameUtils";
+const BOARD_SIZE = 8;
 
-function formatReplayMove(m) {
-  const from = m?.from ? coordToAlgebraic(m.from) : "?";
-  const to = m?.to ? coordToAlgebraic(m.to) : "?";
-  const kind = m?.type === "king" ? "step" : "jump";
-  return `${m?.color ?? "?"} ${m?.pieceId ?? "?"} ${from} → ${to} (${kind})`;
+function safeJson(x) {
+  if (x == null) return null;
+  if (typeof x === "string") {
+    try { return JSON.parse(x); } catch { return null; }
+  }
+  return x;
 }
 
 function findPiece(board, pieceId) {
@@ -58,13 +54,11 @@ function applyOneMove(board, m) {
   return movePiece(board, start, m.to);
 }
 
-function initialBoardLooksWrong(initBoard, moves) {
-  if (!initBoard || !Array.isArray(initBoard) || initBoard.length !== BOARD_SIZE) return true;
-  if (!moves || moves.length === 0) return false;
-  const first = moves[0];
-  if (!first?.from || !first?.pieceId) return false;
-  const atFrom = initBoard[first.from[0]]?.[first.from[1]];
-  return !atFrom || atFrom.id !== first.pieceId;
+function formatMoveLine(m) {
+  const from = m.from ? coordToAlgebraic(m.from) : "?";
+  const to = m.to ? coordToAlgebraic(m.to) : "?";
+  const kind = m.type === "king" ? "step" : "jump";
+  return `${m.color} ${m.pieceId} ${from} → ${to} (${kind})`;
 }
 
 export default function ReplayViewer({ replayId, onBack }) {
@@ -88,20 +82,26 @@ export default function ReplayViewer({ replayId, onBack }) {
       try {
         const { data, error: qErr } = await supabase
           .from("replays")
-          .select("id, created_at, initial_board, moves")
+          .select("id, created_at, rules_version, moves")
           .eq("id", replayId)
           .single();
 
         if (qErr) throw qErr;
 
         const parsedMoves = safeJson(data.moves) || [];
-        let parsedInit = safeJson(data.initial_board);
+        const maybeOldInit = safeJson(data.initial_board);
 
-        if (initialBoardLooksWrong(parsedInit, parsedMoves)) {
-          parsedInit = createInitialBoard();
-        }
+        const initBoard =
+          (maybeOldInit && Array.isArray(maybeOldInit) && maybeOldInit.length === BOARD_SIZE)
+            ? maybeOldInit
+            : getInitialBoardForRulesVersion(data.rules_version ?? 1);
 
-        const fixed = { ...data, initial_board: parsedInit, moves: parsedMoves };
+        const fixed = {
+          ...data,
+          initial_board: initBoard,
+          moves: parsedMoves,
+        };
+
         if (!cancelled) setReplay(fixed);
       } catch (e) {
         if (!cancelled) setError(e?.message || "Failed to load replay.");
@@ -140,13 +140,6 @@ export default function ReplayViewer({ replayId, onBack }) {
     return () => clearInterval(t);
   }, [playing, totalMoves]);
 
-  const prettyTime = useMemo(() => {
-    if (!replay?.created_at) return "Unknown time";
-    const d = new Date(replay.created_at);
-    if (Number.isNaN(d.getTime())) return String(replay.created_at);
-    return d.toLocaleString();
-  }, [replay?.created_at]);
-
   function goStart() { setPlaying(false); setPly(0); }
   function goEnd() { setPlaying(false); setPly(totalMoves); }
   function stepBack() { setPlaying(false); setPly((p) => Math.max(0, p - 1)); }
@@ -161,15 +154,25 @@ export default function ReplayViewer({ replayId, onBack }) {
   if (error) return <div style={{ padding: 18, color: "#ffb4b4" }}>{error}</div>;
   if (!replay || !board) return <div style={{ padding: 18 }}>No replay.</div>;
 
+  const d = new Date(replay.created_at);
+  const nice =
+    `${String(d.getDate()).padStart(2, "0")}.` +
+    `${String(d.getMonth() + 1).padStart(2, "0")}.` +
+    `${d.getFullYear()} ` +
+    `${String(d.getHours()).padStart(2, "0")}:` +
+    `${String(d.getMinutes()).padStart(2, "0")}:` +
+    `${String(d.getSeconds()).padStart(2, "0")}`;
+
   return (
     <div className="replay-page">
       <div className="replay-header">
         <button className="back-btn" onClick={onBack}>Back</button>
         <div className="replay-header-title">
-          Replaying a game which was played on: {prettyTime}
+          Replaying a game which was played on: {nice}
         </div>
       </div>
 
+      {/* ✅ Alpha layout/classes applied to Beta (no logic changes) */}
       <div className="replay-layout">
         <div className="replay-board-col">
           <div className="board">
@@ -187,9 +190,8 @@ export default function ReplayViewer({ replayId, onBack }) {
         <div className="replay-side-col">
           <div className="info-card">
             <div className="info-title">Replay</div>
-            <div style={{ color: "#111", fontWeight: 800 }}>Move: {ply} / {totalMoves}</div>
-
-            <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ color: "#111", fontWeight: 700 }}>Move: {ply} / {totalMoves}</div>
+            <div style={{ color: "#111", marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button onClick={goStart} disabled={!totalMoves}>{"<<"}</button>
               <button onClick={stepBack} disabled={!totalMoves}>{"<"}</button>
               <button onClick={togglePlay} disabled={!totalMoves}>{playing ? "Pause" : "Play"}</button>
@@ -206,8 +208,8 @@ export default function ReplayViewer({ replayId, onBack }) {
               ) : (
                 <ol>
                   {replay.moves.map((m, i) => (
-                    <li key={i} style={{ fontWeight: i + 1 === ply ? 900 : 400 }}>
-                      {formatReplayMove(m)}
+                    <li key={i} style={{ fontWeight: i + 1 === ply ? 800 : 400 }}>
+                      {formatMoveLine(m)}
                     </li>
                   ))}
                 </ol>

@@ -1,4 +1,4 @@
-// src/Board.jsx (v7)
+// src/Board.jsx (v8)
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { useAuth } from "./useAuth";
@@ -13,6 +13,8 @@ import {
 
 /* ---------- constants & helpers ---------- */
 const STORAGE_KEY = "cornerrace_game_v1";
+const RULES_VERSION = 1;
+
 const directions = [
   [-1, 0], [1, 0], [0, -1], [0, 1],
   [-1, -1], [-1, 1], [1, -1], [1, 1],
@@ -87,19 +89,16 @@ export default function Board({ mode = "coop" }) {
   // "3 slots full" modal
   const [showSlotsModal, setShowSlotsModal] = useState(false);
   const [existingReplays, setExistingReplays] = useState([]); // [{id, created_at}]
-  const pendingSaveRef = useRef(null); // stores payload if user must delete one first
+  const pendingSaveRef = useRef(null);
 
   // auth
   const { user } = useAuth();
 
   // refs
   const pendingWhiteFinishRef = useRef(false);
-
-  // if true: never persist again (used after we wipe storage on Win OK)
   const disablePersistRef = useRef(false);
 
   function emitGuard() {
-    // App listens to this to decide if it should show “Abandon game?” modal on nav clicks
     try {
       window.dispatchEvent(new CustomEvent("cornerrace:guard", { detail: { guard: started } }));
     } catch { /* ignore */ }
@@ -108,8 +107,7 @@ export default function Board({ mode = "coop" }) {
   useEffect(() => {
     emitGuard();
     return () => {
-      // when unmounting, let App know the board is gone
-      try { window.dispatchEvent(new CustomEvent("cornerrace:guard", { detail: { guard: false } })); } catch {}
+      try { window.dispatchEvent(new CustomEvent("cornerrace:guard", { detail: { guard: false } })); } catch { /* ignore */ }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started]);
@@ -119,7 +117,6 @@ export default function Board({ mode = "coop" }) {
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
   }
 
-  // ---------- helper to persist snapshot synchronously ----------
   function saveSnapshot({
     sBoard = board,
     sSelected = selected,
@@ -149,7 +146,6 @@ export default function Board({ mode = "coop" }) {
     }
   }
 
-  // ---------- load saved session once on mount ----------
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -180,7 +176,6 @@ export default function Board({ mode = "coop" }) {
     }
   }, []);
 
-  // ---------- fallback: ensure latest snapshot on unload ----------
   useEffect(() => {
     const onBeforeUnload = () => {
       if (!started) return;
@@ -205,7 +200,6 @@ export default function Board({ mode = "coop" }) {
   }, [started, board, selected, turn, jumpChain, moves, gameOver, winner]);
 
   function startGame() {
-    // always start fresh
     disablePersistRef.current = false;
     setEndedAcknowledged(false);
 
@@ -227,7 +221,6 @@ export default function Board({ mode = "coop" }) {
 
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
 
-    // create initial snapshot
     try {
       const payload = {
         board: initial,
@@ -244,7 +237,6 @@ export default function Board({ mode = "coop" }) {
   }
 
   function endGame() {
-    // End Game = reset UI back to "Start Game" and wipe localStorage
     wipeSavedGameState();
 
     const initial = createInitialBoard();
@@ -265,7 +257,6 @@ export default function Board({ mode = "coop" }) {
     pendingSaveRef.current = null;
   }
 
-  // ---------- compute available moves (maps) ----------
   const targetMap = useMemo(() => {
     const map = new Map();
     if (!selected) return map;
@@ -283,7 +274,6 @@ export default function Board({ mode = "coop" }) {
     return map;
   }, [board, jumpChain]);
 
-  // ---------- helper: evaluate end-of-turn and trigger gameOver if needed ----------
   function evaluateEndOfTurn(updatedBoard, movedColor) {
     if (movedColor === "black") {
       if (hasPlayerFinished(updatedBoard, "black")) {
@@ -475,9 +465,10 @@ export default function Board({ mode = "coop" }) {
 
     setSaveBusy(true);
     try {
+
       const payload = {
         user_id: user.id,
-        initial_board: createInitialBoard(),
+        rules_version: RULES_VERSION,
         moves,
       };
 
@@ -533,7 +524,6 @@ export default function Board({ mode = "coop" }) {
   }
 
   function onWinOk() {
-    // ✅ Do NOT reset board. Just wipe localStorage state so refresh won’t resurrect it.
     wipeSavedGameState();
     setEndedAcknowledged(true);
     setShowWinModal(false);
@@ -544,7 +534,7 @@ export default function Board({ mode = "coop" }) {
   return (
     <div className="game-area" data-mode={mode}>
       <div className="game-center">
-        {/* left column: board */}
+        {/* board */}
         <div className="board-column">
           <div className="board-wrapper">
             <div className={`board ${boardLocked ? "locked" : ""}`}>
@@ -572,7 +562,7 @@ export default function Board({ mode = "coop" }) {
           </div>
         </div>
 
-        {/* right column */}
+        {/* sidebar */}
         <div className="sidebar">
           <div className="info-card">
             <div className="info-title">Status</div>
@@ -630,7 +620,6 @@ export default function Board({ mode = "coop" }) {
             </div>
           </div>
         </div>
-
       </div>
 
       {/* WIN MODAL */}
@@ -652,7 +641,7 @@ export default function Board({ mode = "coop" }) {
         </div>
       )}
 
-      {/* SLOTS FULL MODAL (delete one) */}
+      {/* SLOTS FULL MODAL */}
       {showSlotsModal && (
         <div className="slots-modal modal-overlay" role="dialog" aria-modal="true">
           <div className="slots-modal-card">
